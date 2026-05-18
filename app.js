@@ -5,7 +5,13 @@ const state = {
   wallet: 48250,
   escrow: 15400,
   notifications: 8,
-  theme: localStorage.getItem("sokolink-theme") || "light"
+  theme: localStorage.getItem("sokolink-theme") || "light",
+  apiBaseUrl: localStorage.getItem("sokolink-api-base") || "http://localhost:4000/api/v1",
+  token: localStorage.getItem("sokolink-access-token"),
+  refreshToken: localStorage.getItem("sokolink-refresh-token"),
+  user: JSON.parse(localStorage.getItem("sokolink-user") || "null"),
+  apiOnline: false,
+  backendMode: "sample"
 };
 
 const metrics = [
@@ -175,6 +181,254 @@ const riskQueue = [
 const $ = (selector) => document.querySelector(selector);
 const $$ = (selector) => Array.from(document.querySelectorAll(selector));
 
+const apiPath = (path) => `${state.apiBaseUrl.replace(/\/+$/, "")}/${path.replace(/^\/+/, "")}`;
+const itemList = (payload) => Array.isArray(payload) ? payload : payload?.items || [];
+const firstImage = (values, fallback) => values?.find(Boolean) || fallback;
+const fallbackProductImage = "https://images.unsplash.com/photo-1556742502-ec7c0e9f34b1?auto=format&fit=crop&w=900&q=80";
+const fallbackHotelImage = "https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=900&q=80";
+
+async function apiRequest(path, options = {}) {
+  const headers = {
+    "Content-Type": "application/json",
+    ...options.headers
+  };
+  if (state.token) headers.Authorization = `Bearer ${state.token}`;
+
+  const response = await fetch(apiPath(path), {
+    ...options,
+    headers,
+    body: options.body && typeof options.body !== "string" ? JSON.stringify(options.body) : options.body
+  });
+  const payload = response.status === 204 ? null : await response.json().catch(() => null);
+  if (!response.ok) {
+    const detail = Array.isArray(payload?.message) ? payload.message.join(", ") : payload?.message;
+    throw new Error(detail || response.statusText || "API request failed");
+  }
+  return payload;
+}
+
+function setSession(session) {
+  state.token = session.accessToken;
+  state.refreshToken = session.refreshToken;
+  state.user = session.user;
+  localStorage.setItem("sokolink-access-token", state.token);
+  localStorage.setItem("sokolink-refresh-token", state.refreshToken);
+  localStorage.setItem("sokolink-user", JSON.stringify(state.user));
+  updateApiChrome();
+}
+
+function clearSession() {
+  state.token = null;
+  state.refreshToken = null;
+  state.user = null;
+  localStorage.removeItem("sokolink-access-token");
+  localStorage.removeItem("sokolink-refresh-token");
+  localStorage.removeItem("sokolink-user");
+  updateApiChrome();
+}
+
+function updateApiChrome() {
+  $("#apiBaseInput").value = state.apiBaseUrl;
+  $("#apiStatus").textContent = state.apiOnline ? "API online" : "Sample data";
+  $("#apiStatus").classList.toggle("online", state.apiOnline);
+  $("#authButton").textContent = state.user ? state.user.fullName.split(" ")[0] : "Log in";
+}
+
+function ratingFromReviews(reviews) {
+  if (!reviews?.length) return "New";
+  const total = reviews.reduce((sum, review) => sum + Number(review.rating || 0), 0);
+  return (total / reviews.length).toFixed(1);
+}
+
+function normalizeProduct(product) {
+  return {
+    id: product.id,
+    type: product.category?.name || "Marketplace",
+    title: product.title,
+    location: product.location || "Tenant market",
+    price: Number(product.price || 0),
+    rating: ratingFromReviews(product.reviews),
+    image: firstImage([product.media?.[0]?.thumbnailUrl, product.media?.[0]?.url], fallbackProductImage),
+    desc: product.description || "Seller listing with wallet checkout and escrow support.",
+    categoryId: product.categoryId,
+    sellerId: product.seller?.userId || product.sellerId,
+    source: "api"
+  };
+}
+
+function normalizeHotel(hotel) {
+  const room = hotel.rooms?.[0];
+  return {
+    id: hotel.id,
+    type: "Hotel",
+    title: hotel.name,
+    location: hotel.city || hotel.address || hotel.country || "Tenant market",
+    price: Number(room?.basePrice || 0),
+    rating: Number(hotel.rating || 0).toFixed(1),
+    image: firstImage([room?.images?.[0], hotel.images?.[0]], fallbackHotelImage),
+    desc: hotel.description || "Hotel listing with booking, availability, and escrow-ready checkout.",
+    roomId: room?.id,
+    source: "api"
+  };
+}
+
+function normalizeBookingOption(hotel) {
+  const room = hotel.rooms?.[0];
+  return [
+    hotel.name,
+    room?.name || "Hotel room",
+    hotel.city || hotel.address || "Tenant market",
+    Number(room?.basePrice || 0),
+    firstImage([room?.images?.[0], hotel.images?.[0]], fallbackHotelImage),
+    room?.id || ""
+  ];
+}
+
+function normalizeVideo(video) {
+  const product = video.product || video.pinnedProducts?.[0]?.product;
+  return {
+    id: video.id,
+    host: video.creator?.fullName || "SokoLink creator",
+    caption: video.caption || video.title || "Shoppable creator video from the backend feed.",
+    image: firstImage([video.thumbnailUrl, product?.media?.[0]?.thumbnailUrl, product?.media?.[0]?.url], fallbackProductImage),
+    product: product?.title || "Pinned product",
+    price: Number(product?.price || 0),
+    source: "api"
+  };
+}
+
+function normalizeConversation(conversation) {
+  const peer = conversation.members?.find((member) => member.userId !== state.user?.id)?.user || conversation.members?.[0]?.user;
+  const messages = (conversation.messages || []).map((message) => ({
+    id: message.id,
+    from: message.senderId === state.user?.id ? "me" : "them",
+    text: message.body || message.text || message.content || "Message",
+    voice: message.type === "VOICE_NOTE"
+  }));
+  return {
+    id: conversation.id,
+    name: peer?.fullName || conversation.title || "Conversation",
+    context: conversation.type || "Backend thread",
+    avatar: "https://images.unsplash.com/photo-1551836022-d5d88e9218df?auto=format&fit=crop&w=160&q=80",
+    messages: messages.length ? messages : [{ from: "them", text: "Conversation loaded. Open messages to continue." }],
+    source: "api"
+  };
+}
+
+function replaceArray(target, values) {
+  if (values.length) target.splice(0, target.length, ...values);
+}
+
+async function loadBackendData({ announce = false } = {}) {
+  updateApiChrome();
+  const loaded = [];
+
+  try {
+    await apiRequest("health");
+    state.apiOnline = true;
+    state.backendMode = "api";
+  } catch {
+    state.apiOnline = false;
+    state.backendMode = "sample";
+    updateApiChrome();
+    if (announce) showToast("Could not reach the backend, so the frontend is showing sample data.");
+    return;
+  }
+
+  const [categoriesResult, productsResult, hotelsResult] = await Promise.allSettled([
+    apiRequest("marketplace/categories"),
+    apiRequest("marketplace/products?status=ACTIVE&limit=24"),
+    apiRequest("hotels?status=ACTIVE&limit=12")
+  ]);
+
+  if (categoriesResult.status === "fulfilled") {
+    const categories = itemList(categoriesResult.value);
+    const select = $("#listingCategory");
+    if (categories.length) {
+      select.innerHTML = categories.map((category) => (
+        `<option value="${category.name}" data-category-id="${category.id}">${category.name}</option>`
+      )).join("");
+    }
+  }
+
+  const apiListings = [];
+  if (productsResult.status === "fulfilled") apiListings.push(...itemList(productsResult.value).map(normalizeProduct));
+  if (hotelsResult.status === "fulfilled") {
+    const hotels = itemList(hotelsResult.value);
+    apiListings.push(...hotels.map(normalizeHotel));
+    replaceArray(bookingOptions, hotels.map(normalizeBookingOption));
+  }
+  if (apiListings.length) {
+    replaceArray(listings, apiListings);
+    loaded.push(`${apiListings.length} listings`);
+  }
+
+  if (state.token) {
+    const protectedResults = await Promise.allSettled([
+      apiRequest("payments/wallet"),
+      apiRequest("payments/transactions?limit=20"),
+      apiRequest("payments/escrow"),
+      apiRequest("videos/feed?limit=10"),
+      apiRequest("messaging/conversations"),
+      apiRequest("admin/dashboard")
+    ]);
+
+    const walletResult = protectedResults[0];
+    if (walletResult.status === "fulfilled") {
+      state.wallet = Number(walletResult.value.balance || 0);
+      state.escrow = Number(walletResult.value.heldBalance || 0);
+      loaded.push("wallet");
+    }
+
+    const transactionResult = protectedResults[1];
+    if (transactionResult.status === "fulfilled") {
+      const rows = itemList(transactionResult.value).map((transaction) => [
+        transaction.purpose || transaction.type || "Wallet transaction",
+        transaction.reference || transaction.provider || transaction.status || "Ledger entry",
+        Number(transaction.amount || 0),
+        String(transaction.type || "").toLowerCase()
+      ]);
+      replaceArray(transactions, rows);
+    }
+
+    const escrowResult = protectedResults[2];
+    if (escrowResult.status === "fulfilled") {
+      const escrowItems = itemList(escrowResult.value);
+      state.escrowId = escrowItems.find((item) => item.status === "HELD")?.id || escrowItems[0]?.id;
+      if (escrowItems.length) state.escrow = escrowItems.reduce((sum, item) => sum + Number(item.amount || 0), 0);
+    }
+
+    const videoResult = protectedResults[3];
+    if (videoResult.status === "fulfilled") replaceArray(reels, itemList(videoResult.value).map(normalizeVideo));
+
+    const conversationResult = protectedResults[4];
+    if (conversationResult.status === "fulfilled") {
+      const apiConversations = itemList(conversationResult.value).map(normalizeConversation);
+      replaceArray(conversations, apiConversations);
+      state.activeConversation = conversations[0]?.id || state.activeConversation;
+    }
+
+    const adminResult = protectedResults[5];
+    if (adminResult.status === "fulfilled") {
+      const dashboard = adminResult.value;
+      replaceArray(tenantHealth, [
+        [state.tenant, `${dashboard.users} users, ${dashboard.sellers} sellers`, "healthy"],
+        ["Companies", `${dashboard.companies} company accounts`, "healthy"],
+        ["Verification", `${dashboard.pendingVerifications} pending reviews`, dashboard.pendingVerifications ? "warn" : "healthy"]
+      ]);
+      replaceArray(riskQueue, (dashboard.auditLogs || []).map((log) => [
+        log.action,
+        `${log.entity || "Entity"} ${log.entityId || ""}`,
+        "warn"
+      ]));
+    }
+  }
+
+  updateApiChrome();
+  renderAll();
+  if (announce) showToast(loaded.length ? `Backend connected: ${loaded.join(", ")} loaded.` : "Backend connected. Log in to unlock protected data.");
+}
+
 const formatMoney = (value) => `KES ${Number(value).toLocaleString("en-KE")}`;
 
 function showToast(message) {
@@ -241,7 +495,7 @@ function renderActivity() {
 }
 
 function renderMarketFilters() {
-  const filters = ["All", "Marketplace", "Hotel", "House rental", "Event space", "Car rental", "Service"];
+  const filters = ["All", ...new Set(listings.map((item) => item.type).filter(Boolean))];
   $("#marketFilters").innerHTML = filters.map((filter) => `
     <button class="filter-chip ${state.marketFilter === filter ? "active" : ""}" data-market-filter="${filter}" type="button">${filter}</button>
   `).join("");
@@ -277,14 +531,14 @@ function renderListings() {
 }
 
 function renderBookings() {
-  $("#bookingOptions").innerHTML = bookingOptions.map(([name, type, location, price, image]) => `
+  $("#bookingOptions").innerHTML = bookingOptions.map(([name, type, location, price, image, roomId]) => `
     <article class="booking-option">
       <img src="${image}" alt="${name}">
       <div>
         <h3>${name}</h3>
         <p>${type} - ${location} - available today</p>
       </div>
-      <button class="secondary-button" data-reserve="${price}" type="button">${formatMoney(price)}</button>
+      <button class="secondary-button" data-reserve="${price}" data-room-id="${roomId || ""}" type="button">${formatMoney(price)}</button>
     </article>
   `).join("");
 }
@@ -319,6 +573,13 @@ function renderVideos() {
 }
 
 function renderChat() {
+  if (!conversations.length) {
+    $("#conversationList").innerHTML = "";
+    $("#chatHeader").innerHTML = `<strong>No conversations yet</strong>`;
+    $("#messageThread").innerHTML = `<div class="message">Log in and create a conversation from the backend API to start messaging.</div>`;
+    return;
+  }
+
   $("#conversationList").innerHTML = conversations.map((conversation) => `
     <button class="chat-person ${conversation.id === state.activeConversation ? "active" : ""}" data-conversation="${conversation.id}" type="button">
       <img src="${conversation.avatar}" alt="">
@@ -416,13 +677,56 @@ function setDateDefaults() {
   $("#bookingEnd").valueAsDate = tomorrow;
 }
 
-function sendPayment(amount, purpose) {
-  state.wallet += Number(amount);
+async function sendPayment(amount, purpose) {
+  const value = Number(amount);
+  const label = $("#paymentPurpose").selectedOptions[0]?.textContent || purpose;
+
+  if (state.token && state.apiOnline) {
+    await apiRequest("payments/mpesa/stk-push", {
+      method: "POST",
+      body: {
+        phone: $("#mpesaPhone").value.replace(/\s+/g, ""),
+        amount: value,
+        purpose,
+        reference: label
+      }
+    });
+    transactions.unshift(["M-PESA STK push", `${label} request queued`, value, "credit"]);
+    showToast("STK push sent through the backend payment module.");
+  } else {
+    state.wallet += value;
+    transactions.unshift(["M-PESA STK push", label, value, "credit"]);
+    showToast("Sample STK push recorded. Log in to send it through the backend.");
+  }
+
   state.notifications += 1;
-  transactions.unshift(["M-PESA STK push", purpose, Number(amount), "credit"]);
   $("#notificationCount").textContent = state.notifications;
   renderWallet();
-  showToast("STK push sent. Payment confirmed and wallet ledger updated.");
+}
+
+async function createBackendBooking(roomId, price) {
+  await apiRequest("hotels/bookings", {
+    method: "POST",
+    body: {
+      roomId,
+      checkIn: $("#bookingStart").value,
+      checkOut: $("#bookingEnd").value,
+      rooms: Number($("#bookingGuests").value || 1),
+      contactName: state.user?.fullName || "SokoLink customer",
+      contactPhone: $("#mpesaPhone").value.replace(/\s+/g, ""),
+      specialRequests: `${$("#bookingType").value} booking from web frontend`
+    }
+  });
+  transactions.unshift(["Hotel booking", "Reservation created through backend", Number(price || 0), "hold"]);
+  showToast("Booking created through the hotels API.");
+  await loadBackendData();
+}
+
+function recordSampleBooking(amount, detail) {
+  state.escrow += amount;
+  transactions.unshift(["Escrow booking hold", detail, amount, "hold"]);
+  renderWallet();
+  showToast("Reservation created. Funds are held safely in escrow.");
 }
 
 function bindEvents() {
@@ -432,6 +736,45 @@ function bindEvents() {
 
   $$("[data-view-shortcut]").forEach((button) => {
     button.addEventListener("click", () => setView(button.dataset.viewShortcut));
+  });
+
+  $("#apiBaseInput").addEventListener("change", (event) => {
+    state.apiBaseUrl = event.target.value.trim() || "http://localhost:4000/api/v1";
+    localStorage.setItem("sokolink-api-base", state.apiBaseUrl);
+    loadBackendData({ announce: true });
+  });
+
+  $("#refreshBackend").addEventListener("click", () => loadBackendData({ announce: true }));
+
+  $("#authButton").addEventListener("click", () => {
+    if (state.user) {
+      clearSession();
+      showToast("Logged out locally. Sample-safe mode remains available.");
+      renderAll();
+      return;
+    }
+    openDialog($("#authModal"));
+  });
+
+  $("#closeAuth").addEventListener("click", () => closeDialog($("#authModal")));
+  $("#authForm").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    try {
+      const session = await apiRequest("auth/login", {
+        method: "POST",
+        body: {
+          tenantSlug: $("#authTenant").value.trim() || "kenya",
+          phone: $("#authPhone").value.replace(/\s+/g, ""),
+          password: $("#authPassword").value
+        }
+      });
+      setSession(session);
+      closeDialog($("#authModal"));
+      showToast(`Logged in as ${session.user.fullName}. Loading protected backend data.`);
+      await loadBackendData({ announce: true });
+    } catch (error) {
+      showToast(`Login failed: ${error.message}`);
+    }
   });
 
   $("#tenantSelect").addEventListener("change", (event) => {
@@ -455,25 +798,58 @@ function bindEvents() {
     if (!button) return;
     const listing = listings.find((item) => item.id === button.dataset.buy);
     $("#mpesaAmount").value = listing.price;
-    $("#paymentPurpose").value = listing.type === "Marketplace" ? "Marketplace order" : "Escrow deposit";
+    $("#paymentPurpose").value = listing.type === "Hotel" ? "BOOKING" : "ESCROW";
     openDialog($("#checkoutModal"));
   });
 
   $("#openCheckout").addEventListener("click", () => openDialog($("#checkoutModal")));
   $("#closeCheckout").addEventListener("click", () => closeDialog($("#checkoutModal")));
-  $("#checkoutForm").addEventListener("submit", (event) => {
+  $("#checkoutForm").addEventListener("submit", async (event) => {
     event.preventDefault();
-    sendPayment($("#mpesaAmount").value, $("#paymentPurpose").value);
-    closeDialog($("#checkoutModal"));
+    try {
+      await sendPayment($("#mpesaAmount").value, $("#paymentPurpose").value);
+      closeDialog($("#checkoutModal"));
+    } catch (error) {
+      showToast(`Payment failed: ${error.message}`);
+    }
   });
 
   $("#openListingForm").addEventListener("click", () => openDialog($("#listingModal")));
   $("#closeListing").addEventListener("click", () => closeDialog($("#listingModal")));
-  $("#listingForm").addEventListener("submit", (event) => {
+  $("#listingForm").addEventListener("submit", async (event) => {
     event.preventDefault();
     const title = $("#listingTitle").value.trim() || "New seller listing";
     const type = $("#listingCategory").value;
     const price = Number($("#listingPrice").value || 3500);
+    const categoryId = $("#listingCategory").selectedOptions[0]?.dataset.categoryId;
+
+    if (state.token && state.apiOnline && categoryId) {
+      try {
+        const product = await apiRequest("marketplace/products", {
+          method: "POST",
+          body: {
+            categoryId,
+            title,
+            description: "Created from the SokoLink web frontend.",
+            price,
+            currency: "KES",
+            stock: 1,
+            location: `${state.tenant} market`,
+            status: "ACTIVE",
+            featured: false,
+            tags: [type.toLowerCase()]
+          }
+        });
+        listings.unshift(normalizeProduct(product));
+        renderAll();
+        closeDialog($("#listingModal"));
+        showToast("Listing published through the marketplace API.");
+        return;
+      } catch (error) {
+        showToast(`API listing failed: ${error.message}`);
+      }
+    }
+
     listings.unshift({
       id: `new-${Date.now()}`,
       type,
@@ -490,33 +866,44 @@ function bindEvents() {
     showToast("Listing published to the selected tenant marketplace.");
   });
 
-  $("#bookingForm").addEventListener("submit", (event) => {
+  $("#bookingForm").addEventListener("submit", async (event) => {
     event.preventDefault();
     const amount = Number($("#bookingGuests").value || 1) * 5000;
-    state.escrow += amount;
-    transactions.unshift(["Escrow booking hold", `${$("#bookingType").value} in ${$("#bookingLocation").value}`, amount, "hold"]);
-    renderWallet();
-    showToast("Reservation created. Funds are held safely in escrow.");
+    const option = bookingOptions.find((item) => item[5]);
+    if (state.token && state.apiOnline && option?.[5]) {
+      try {
+        await createBackendBooking(option[5], option[3]);
+        return;
+      } catch (error) {
+        showToast(`Booking API failed: ${error.message}`);
+      }
+    }
+    recordSampleBooking(amount, `${$("#bookingType").value} in ${$("#bookingLocation").value}`);
   });
 
   $("#quoteBooking").addEventListener("click", () => {
     showToast("Quote generated with availability, platform fee, escrow amount, and cancellation rules.");
   });
 
-  $("#bookingOptions").addEventListener("click", (event) => {
+  $("#bookingOptions").addEventListener("click", async (event) => {
     const button = event.target.closest("[data-reserve]");
     if (!button) return;
-    state.escrow += Number(button.dataset.reserve);
-    transactions.unshift(["Escrow booking hold", "Selected booking option", Number(button.dataset.reserve), "hold"]);
-    renderWallet();
-    showToast("Selected option reserved with escrow protection.");
+    if (state.token && state.apiOnline && button.dataset.roomId) {
+      try {
+        await createBackendBooking(button.dataset.roomId, button.dataset.reserve);
+        return;
+      } catch (error) {
+        showToast(`Booking API failed: ${error.message}`);
+      }
+    }
+    recordSampleBooking(Number(button.dataset.reserve), "Selected booking option");
   });
 
   $("#reelFeed").addEventListener("click", (event) => {
     const button = event.target.closest("[data-live-buy]");
     if (!button) return;
     $("#mpesaAmount").value = button.dataset.liveBuy;
-    $("#paymentPurpose").value = "Marketplace order";
+    $("#paymentPurpose").value = "ESCROW";
     openDialog($("#checkoutModal"));
   });
 
@@ -526,7 +913,24 @@ function bindEvents() {
     showToast("Product pinned in livestream and added to shoppable checkout.");
   });
 
-  $("#startLiveButton").addEventListener("click", () => {
+  $("#startLiveButton").addEventListener("click", async () => {
+    if (state.token && state.apiOnline) {
+      try {
+        await apiRequest("videos/livestreams", {
+          method: "POST",
+          body: {
+            title: "SokoLink web live sale",
+            streamUid: `web-${Date.now()}`,
+            playbackUrl: "https://stream.example.test/sokolink-web",
+            scheduledAt: new Date().toISOString()
+          }
+        });
+        showToast("Livestream room created through the videos API.");
+        return;
+      } catch (error) {
+        showToast(`Livestream API failed: ${error.message}`);
+      }
+    }
     showToast("Livestream room created. Stream key, product pins, and chat are ready.");
   });
 
@@ -537,12 +941,23 @@ function bindEvents() {
     renderChat();
   });
 
-  $("#messageForm").addEventListener("submit", (event) => {
+  $("#messageForm").addEventListener("submit", async (event) => {
     event.preventDefault();
     const input = $("#messageInput");
     const text = input.value.trim();
     if (!text) return;
     const conversation = conversations.find((item) => item.id === state.activeConversation);
+    if (!conversation) return;
+    if (state.token && state.apiOnline && conversation?.source === "api") {
+      try {
+        await apiRequest(`messaging/conversations/${conversation.id}/messages`, {
+          method: "POST",
+          body: { type: "TEXT", body: text }
+        });
+      } catch (error) {
+        showToast(`Message API failed: ${error.message}`);
+      }
+    }
     conversation.messages.push({ from: "me", text });
     input.value = "";
     renderChat();
@@ -550,6 +965,7 @@ function bindEvents() {
 
   $("#voiceNoteButton").addEventListener("click", () => {
     const conversation = conversations.find((item) => item.id === state.activeConversation);
+    if (!conversation) return;
     conversation.messages.push({ from: "me", text: "Voice note sent - 0:18", voice: true });
     renderChat();
     showToast("Voice note uploaded to S3 and sent over Socket.IO.");
@@ -561,12 +977,22 @@ function bindEvents() {
   });
 
   $("#walletTopUp").addEventListener("click", () => {
-    $("#paymentPurpose").value = "Wallet top up";
+    $("#paymentPurpose").value = "WALLET_TOP_UP";
     $("#mpesaAmount").value = 2500;
     openDialog($("#checkoutModal"));
   });
 
-  $("#releaseEscrow").addEventListener("click", () => {
+  $("#releaseEscrow").addEventListener("click", async () => {
+    if (state.token && state.apiOnline && state.escrowId) {
+      try {
+        await apiRequest(`payments/escrow/${state.escrowId}/release`, { method: "POST" });
+        showToast("Escrow released through the payments API.");
+        await loadBackendData();
+        return;
+      } catch (error) {
+        showToast(`Escrow API failed: ${error.message}`);
+      }
+    }
     const release = Math.min(state.escrow, 5400);
     state.escrow -= release;
     state.wallet += release;
@@ -596,10 +1022,7 @@ function bindEvents() {
   });
 }
 
-function init() {
-  document.body.classList.toggle("dark", state.theme === "dark");
-  $("#notificationCount").textContent = state.notifications;
-  setDateDefaults();
+function renderAll() {
   renderMetrics();
   renderRecommendations();
   renderActivity();
@@ -611,7 +1034,16 @@ function init() {
   renderWallet();
   renderBusiness();
   renderAdmin();
+}
+
+function init() {
+  document.body.classList.toggle("dark", state.theme === "dark");
+  $("#notificationCount").textContent = state.notifications;
+  setDateDefaults();
+  updateApiChrome();
+  renderAll();
   bindEvents();
+  loadBackendData({ announce: false });
 }
 
 init();
