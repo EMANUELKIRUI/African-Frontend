@@ -11,7 +11,8 @@ const state = {
   refreshToken: localStorage.getItem("sokolink-refresh-token"),
   user: JSON.parse(localStorage.getItem("sokolink-user") || "null"),
   apiOnline: false,
-  backendMode: "sample"
+  backendMode: "sample",
+  authMode: "login"
 };
 
 const metrics = [
@@ -232,6 +233,26 @@ function updateApiChrome() {
   $("#apiStatus").textContent = state.apiOnline ? "API online" : "Sample data";
   $("#apiStatus").classList.toggle("online", state.apiOnline);
   $("#authButton").textContent = state.user ? state.user.fullName.split(" ")[0] : "Log in";
+  $("#registerButton").hidden = Boolean(state.user);
+}
+
+function updateAuthModal() {
+  const isRegister = state.authMode === "register";
+  $("#authTitle").textContent = isRegister ? "Create account" : "Log in";
+  $("#authIntro").textContent = isRegister
+    ? "Register once to buy, sell, book, chat, and pay securely."
+    : "Access your wallet, bookings, chats, and seller tools.";
+  $("#authSubmit").textContent = isRegister ? "Register" : "Log in";
+  $("#authSwitch").textContent = isRegister ? "Already have an account? Log in" : "New here? Register";
+  document.querySelectorAll(".register-only").forEach((field) => {
+    field.hidden = !isRegister;
+  });
+}
+
+function openAuthModal(mode = "login") {
+  state.authMode = mode;
+  updateAuthModal();
+  openDialog($("#authModal"));
 }
 
 function ratingFromReviews(reviews) {
@@ -753,27 +774,42 @@ function bindEvents() {
       renderAll();
       return;
     }
-    openDialog($("#authModal"));
+    openAuthModal("login");
   });
+  $("#registerButton").addEventListener("click", () => openAuthModal("register"));
+  $("#heroRegister").addEventListener("click", () => openAuthModal("register"));
+  $("#heroLogin").addEventListener("click", () => openAuthModal("login"));
 
   $("#closeAuth").addEventListener("click", () => closeDialog($("#authModal")));
+  $("#authSwitch").addEventListener("click", () => {
+    state.authMode = state.authMode === "register" ? "login" : "register";
+    updateAuthModal();
+  });
   $("#authForm").addEventListener("submit", async (event) => {
     event.preventDefault();
+    const isRegister = state.authMode === "register";
     try {
-      const session = await apiRequest("auth/login", {
+      const body = {
+        tenantSlug: $("#authTenant").value.trim() || "kenya",
+        phone: $("#authPhone").value.replace(/\s+/g, ""),
+        password: $("#authPassword").value
+      };
+      if (isRegister) {
+        body.fullName = $("#authFullName").value.trim() || "SokoLink User";
+        const email = $("#authEmail").value.trim();
+        if (email) body.email = email;
+      }
+
+      const session = await apiRequest(isRegister ? "auth/register" : "auth/login", {
         method: "POST",
-        body: {
-          tenantSlug: $("#authTenant").value.trim() || "kenya",
-          phone: $("#authPhone").value.replace(/\s+/g, ""),
-          password: $("#authPassword").value
-        }
+        body
       });
       setSession(session);
       closeDialog($("#authModal"));
-      showToast(`Logged in as ${session.user.fullName}. Loading protected backend data.`);
+      showToast(`${isRegister ? "Registered" : "Logged in"} as ${session.user.fullName}. Loading protected backend data.`);
       await loadBackendData({ announce: true });
     } catch (error) {
-      showToast(`Login failed: ${error.message}`);
+      showToast(`${isRegister ? "Registration" : "Login"} failed: ${error.message}`);
     }
   });
 

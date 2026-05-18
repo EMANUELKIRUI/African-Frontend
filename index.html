@@ -59,6 +59,7 @@
               <input id="apiBaseInput" value="http://localhost:4000/api/v1" aria-label="API base URL">
             </label>
             <button class="outline-button" id="refreshBackend" type="button">Sync API</button>
+            <button class="primary-button" id="registerButton" type="button">Register</button>
             <button class="outline-button" id="authButton" type="button">Log in</button>
             <button class="outline-button" id="themeToggle" type="button">Theme</button>
             <button class="outline-button" id="notificationButton" type="button">Alerts <span id="notificationCount">8</span></button>
@@ -73,6 +74,8 @@
               <h1>Buy, book, rent, chat, stream, and pay from one mobile-first platform.</h1>
               <p>SokoLink combines marketplace commerce, hospitality, rentals, services, creator video, livestream selling, wallet, escrow, and business operations in one tenant-aware product.</p>
               <div class="hero-actions">
+                <button class="primary-button" id="heroRegister" type="button">Create free account</button>
+                <button class="secondary-button" id="heroLogin" type="button">Log in</button>
                 <button class="primary-button" data-view-shortcut="marketplace" type="button">Explore marketplace</button>
                 <button class="secondary-button" data-view-shortcut="business" type="button">Open business tools</button>
               </div>
@@ -349,12 +352,21 @@
     <dialog class="modal" id="authModal">
       <form id="authForm" method="dialog">
         <header>
-          <h2>Backend login</h2>
+          <h2 id="authTitle">Log in</h2>
           <button class="icon-button" id="closeAuth" type="button" aria-label="Close">X</button>
         </header>
+        <p id="authIntro">Access your wallet, bookings, chats, and seller tools.</p>
         <label>
           Tenant slug
           <input id="authTenant" value="kenya">
+        </label>
+        <label class="register-only" hidden>
+          Full name
+          <input id="authFullName" placeholder="Amina Njeri">
+        </label>
+        <label class="register-only" hidden>
+          Email optional
+          <input id="authEmail" type="email" placeholder="amina@example.com">
         </label>
         <label>
           Phone number
@@ -364,7 +376,8 @@
           Password
           <input id="authPassword" type="password" value="change-this-admin-password">
         </label>
-        <button class="primary-button" type="submit">Log in to API</button>
+        <button class="primary-button" id="authSubmit" type="submit">Log in</button>
+        <button class="outline-button" id="authSwitch" type="button">New here? Register</button>
       </form>
     </dialog>
 
