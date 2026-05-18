@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../shared/ui/metric_tile.dart';
 import '../../shared/ui/section_header.dart';
+import '../auth/auth_controller.dart';
+import '../auth/auth_sheet.dart';
 import '../marketplace/marketplace_repository.dart';
 import '../payments/payments_repository.dart';
 import '../shell/main_shell.dart';
@@ -14,6 +16,7 @@ class HomeScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final wallet = ref.watch(walletProvider);
     final products = ref.watch(productsProvider);
+    final auth = ref.watch(authControllerProvider);
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 20),
@@ -39,10 +42,65 @@ class HomeScreen extends ConsumerWidget {
                 icon: const Icon(Icons.storefront),
                 label: const Text('Explore'),
               ),
+              if (!auth.isSignedIn) ...[
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    Expanded(
+                      child: FilledButton.icon(
+                        onPressed: () => showAuthSheet(context, mode: AuthSheetMode.register),
+                        icon: const Icon(Icons.person_add_alt_1),
+                        label: const Text('Register'),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: () => showAuthSheet(context, mode: AuthSheetMode.login),
+                        icon: const Icon(Icons.login),
+                        label: const Text('Login'),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
             ],
           ),
         ),
         const SizedBox(height: 16),
+        const SectionHeader(title: 'Start here'),
+        const SizedBox(height: 10),
+        GridView.count(
+          crossAxisCount: 4,
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          mainAxisSpacing: 10,
+          crossAxisSpacing: 10,
+          childAspectRatio: 0.78,
+          children: [
+            _QuickAction(
+              icon: Icons.storefront,
+              label: 'Shop',
+              onTap: () => ref.read(activeTabProvider.notifier).state = 2,
+            ),
+            _QuickAction(
+              icon: Icons.hotel,
+              label: 'Book',
+              onTap: () => ref.read(activeTabProvider.notifier).state = 3,
+            ),
+            _QuickAction(
+              icon: Icons.play_circle,
+              label: 'Watch',
+              onTap: () => ref.read(activeTabProvider.notifier).state = 1,
+            ),
+            _QuickAction(
+              icon: Icons.account_balance_wallet,
+              label: 'Pay',
+              onTap: () => ref.read(activeTabProvider.notifier).state = 5,
+            ),
+          ],
+        ),
+        const SizedBox(height: 18),
         Wrap(
           runSpacing: 10,
           spacing: 10,
@@ -91,6 +149,43 @@ class HomeScreen extends ConsumerWidget {
           error: (_, __) => const Text('Recommendations are unavailable.'),
         ),
       ],
+    );
+  }
+}
+
+class _QuickAction extends StatelessWidget {
+  const _QuickAction({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(8),
+      child: Ink(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+        decoration: BoxDecoration(
+          color: scheme.surface,
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(color: scheme.outlineVariant),
+        ),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(icon, color: scheme.primary),
+            const SizedBox(height: 8),
+            Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800)),
+          ],
+        ),
+      ),
     );
   }
 }

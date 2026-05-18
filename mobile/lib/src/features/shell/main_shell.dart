@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app.dart';
 import '../auth/auth_controller.dart';
+import '../auth/auth_sheet.dart';
 import '../chat/chat_screen.dart';
 import '../home/home_screen.dart';
 import '../hotels/hotels_screen.dart';
@@ -52,11 +53,25 @@ class MainShell extends ConsumerWidget {
           ],
         ),
         actions: [
-          IconButton(
-            tooltip: 'Notifications',
-            onPressed: () {},
-            icon: const Icon(Icons.notifications_outlined),
-          ),
+          if (!auth.isSignedIn) ...[
+            TextButton(
+              onPressed: () => showAuthSheet(context, mode: AuthSheetMode.login),
+              child: const Text('Login'),
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              child: FilledButton(
+                onPressed: () => showAuthSheet(context, mode: AuthSheetMode.register),
+                child: const Text('Register'),
+              ),
+            ),
+          ] else ...[
+            IconButton(
+              tooltip: 'Notifications',
+              onPressed: () {},
+              icon: const Icon(Icons.notifications_outlined),
+            ),
+          ],
           IconButton(
             tooltip: 'Theme',
             onPressed: () {
@@ -65,15 +80,16 @@ class MainShell extends ConsumerWidget {
             },
             icon: Icon(themeMode == ThemeMode.dark ? Icons.light_mode_outlined : Icons.dark_mode_outlined),
           ),
-          Padding(
-            padding: const EdgeInsets.only(right: 8),
-            child: Center(
-              child: Text(
-                auth.displayName.split(' ').first,
-                style: const TextStyle(fontWeight: FontWeight.w700),
+          if (auth.isSignedIn)
+            Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: Center(
+                child: Text(
+                  auth.displayName.split(' ').first,
+                  style: const TextStyle(fontWeight: FontWeight.w700),
+                ),
               ),
             ),
-          ),
         ],
       ),
       body: AnimatedSwitcher(
