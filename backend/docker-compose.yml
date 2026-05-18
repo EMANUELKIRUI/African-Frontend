@@ -1,0 +1,49 @@
+services:
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: sokolink-api
+    env_file:
+      - .env
+    environment:
+      DATABASE_URL: postgresql://sokolink:sokolink_password@postgres:5432/sokolink?schema=public
+      REDIS_URL: redis://redis:6379
+    ports:
+      - "4000:4000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_started
+    command: sh -c "npx prisma migrate deploy && node dist/main.js"
+
+  postgres:
+    image: postgres:16-alpine
+    container_name: sokolink-postgres
+    environment:
+      POSTGRES_USER: sokolink
+      POSTGRES_PASSWORD: sokolink_password
+      POSTGRES_DB: sokolink
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U sokolink -d sokolink"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    container_name: sokolink-redis
+    ports:
+      - "6379:6379"
+    command: redis-server --appendonly yes
+    volumes:
+      - redis_data:/data
+
+volumes:
+  postgres_data:
+  redis_data:

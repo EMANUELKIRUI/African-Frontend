@@ -1,0 +1,375 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>SokoLink Super App</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="styles.css">
+  </head>
+  <body>
+    <div class="app-shell">
+      <aside class="sidebar">
+        <a class="brand" href="#" aria-label="SokoLink home">
+          <span class="brand-mark">SL</span>
+          <span>SokoLink</span>
+        </a>
+
+        <label class="tenant-picker">
+          <span>Tenant</span>
+          <select id="tenantSelect">
+            <option value="Kenya">Kenya Market</option>
+            <option value="Uganda">Uganda Market</option>
+            <option value="Tanzania">Tanzania Market</option>
+            <option value="Rwanda">Rwanda Market</option>
+          </select>
+        </label>
+
+        <nav class="primary-nav" aria-label="Main navigation">
+          <button class="nav-button active" data-view="home" type="button"><span>01</span> Home</button>
+          <button class="nav-button" data-view="marketplace" type="button"><span>02</span> Marketplace</button>
+          <button class="nav-button" data-view="bookings" type="button"><span>03</span> Bookings</button>
+          <button class="nav-button" data-view="videos" type="button"><span>04</span> Short Video</button>
+          <button class="nav-button" data-view="chat" type="button"><span>05</span> Chat & Calls</button>
+          <button class="nav-button" data-view="wallet" type="button"><span>06</span> Wallet</button>
+          <button class="nav-button" data-view="business" type="button"><span>07</span> Business</button>
+          <button class="nav-button" data-view="admin" type="button"><span>08</span> Admin</button>
+        </nav>
+
+        <section class="sidebar-account">
+          <img src="https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&w=160&q=80" alt="Amina profile">
+          <div>
+            <strong>Amina Njeri</strong>
+            <span>Customer and seller</span>
+          </div>
+        </section>
+      </aside>
+
+      <main class="main-area">
+        <header class="topbar">
+          <label class="search-box">
+            <span>Search</span>
+            <input id="searchInput" type="search" placeholder="Find hotels, homes, cars, services, products, videos">
+          </label>
+          <div class="top-actions">
+            <button class="outline-button" id="themeToggle" type="button">Theme</button>
+            <button class="outline-button" id="notificationButton" type="button">Alerts <span id="notificationCount">8</span></button>
+            <button class="primary-button" id="openCheckout" type="button">Pay with M-PESA</button>
+          </div>
+        </header>
+
+        <section class="view active" data-view-panel="home">
+          <section class="hero-band">
+            <div>
+              <p class="eyebrow">African super app marketplace</p>
+              <h1>Buy, book, rent, chat, stream, and pay from one mobile-first platform.</h1>
+              <p>SokoLink combines marketplace commerce, hospitality, rentals, services, creator video, livestream selling, wallet, escrow, and business operations in one tenant-aware product.</p>
+              <div class="hero-actions">
+                <button class="primary-button" data-view-shortcut="marketplace" type="button">Explore marketplace</button>
+                <button class="secondary-button" data-view-shortcut="business" type="button">Open business tools</button>
+              </div>
+            </div>
+            <section class="phone-preview" aria-label="Mobile preview">
+              <div class="phone-top"></div>
+              <div class="phone-balance">
+                <span>Wallet balance</span>
+                <strong>KES 48,250</strong>
+              </div>
+              <div class="phone-grid">
+                <span>Hotels</span>
+                <span>Cars</span>
+                <span>Homes</span>
+                <span>Events</span>
+              </div>
+              <div class="phone-live">
+                <img src="https://images.unsplash.com/photo-1556761175-b413da4baf72?auto=format&fit=crop&w=700&q=80" alt="Livestream selling">
+                <strong>Live sale</strong>
+              </div>
+            </section>
+          </section>
+
+          <section class="metric-grid" id="metricGrid"></section>
+
+          <div class="dashboard-grid">
+            <section class="panel">
+              <div class="panel-heading">
+                <h2>AI recommendations</h2>
+                <button class="text-button" data-view-shortcut="marketplace" type="button">View all</button>
+              </div>
+              <div class="recommendation-list" id="recommendationList"></div>
+            </section>
+
+            <section class="panel">
+              <div class="panel-heading">
+                <h2>Platform activity</h2>
+                <button class="text-button" type="button">Today</button>
+              </div>
+              <div class="activity-list" id="activityList"></div>
+            </section>
+          </div>
+        </section>
+
+        <section class="view" data-view-panel="marketplace">
+          <div class="section-header">
+            <div>
+              <p class="eyebrow">Marketplace</p>
+              <h1>Products, rentals, services, and local sellers</h1>
+            </div>
+            <button class="primary-button" id="openListingForm" type="button">Create listing</button>
+          </div>
+          <div class="filter-row" id="marketFilters"></div>
+          <section class="listing-grid" id="listingGrid"></section>
+        </section>
+
+        <section class="view" data-view-panel="bookings">
+          <div class="section-header">
+            <div>
+              <p class="eyebrow">Booking engine</p>
+              <h1>Hotels, homes, event spaces, cars, and service appointments</h1>
+            </div>
+            <button class="secondary-button" id="quoteBooking" type="button">Generate quote</button>
+          </div>
+          <section class="booking-layout">
+            <form class="booking-form" id="bookingForm">
+              <label>
+                Booking type
+                <select id="bookingType">
+                  <option>Hotel</option>
+                  <option>House rental</option>
+                  <option>Event space</option>
+                  <option>Car rental</option>
+                  <option>Service appointment</option>
+                </select>
+              </label>
+              <label>
+                Location
+                <input id="bookingLocation" value="Nairobi">
+              </label>
+              <div class="field-row">
+                <label>
+                  Start
+                  <input id="bookingStart" type="date">
+                </label>
+                <label>
+                  End
+                  <input id="bookingEnd" type="date">
+                </label>
+              </div>
+              <label>
+                Guests or units
+                <input id="bookingGuests" type="number" min="1" value="2">
+              </label>
+              <button class="primary-button" type="submit">Reserve with escrow</button>
+            </form>
+            <section class="availability-panel">
+              <h2>Available options</h2>
+              <div id="bookingOptions" class="booking-options"></div>
+            </section>
+          </section>
+        </section>
+
+        <section class="view" data-view-panel="videos">
+          <div class="section-header">
+            <div>
+              <p class="eyebrow">Short video and livestream selling</p>
+              <h1>TikTok-style discovery with shoppable live streams</h1>
+            </div>
+            <button class="primary-button" id="startLiveButton" type="button">Start live sale</button>
+          </div>
+          <section class="video-layout">
+            <div class="reel-feed" id="reelFeed"></div>
+            <aside class="live-commerce">
+              <h2>Live selling room</h2>
+              <img src="https://images.unsplash.com/photo-1556761175-b413da4baf72?auto=format&fit=crop&w=900&q=80" alt="Host selling products live">
+              <strong>Urban Makers Live</strong>
+              <p>2,814 watching. Pin products, answer questions, and accept wallet or M-PESA checkout.</p>
+              <div id="liveProducts" class="live-products"></div>
+            </aside>
+          </section>
+        </section>
+
+        <section class="view" data-view-panel="chat">
+          <div class="section-header">
+            <div>
+              <p class="eyebrow">Realtime</p>
+              <h1>Chat, voice notes, voice calls, and video calls</h1>
+            </div>
+          </div>
+          <section class="chat-layout">
+            <aside class="conversation-list" id="conversationList"></aside>
+            <section class="chat-window">
+              <header id="chatHeader" class="chat-header"></header>
+              <div id="messageThread" class="message-thread"></div>
+              <form class="message-form" id="messageForm">
+                <button id="voiceNoteButton" type="button">Voice note</button>
+                <input id="messageInput" autocomplete="off" placeholder="Type a message">
+                <button type="submit">Send</button>
+              </form>
+            </section>
+          </section>
+        </section>
+
+        <section class="view" data-view-panel="wallet">
+          <div class="section-header">
+            <div>
+              <p class="eyebrow">Payments</p>
+              <h1>M-PESA, wallet ledger, escrow, refunds, and withdrawals</h1>
+            </div>
+            <button class="primary-button" id="walletTopUp" type="button">Top up wallet</button>
+          </div>
+          <section class="wallet-grid">
+            <section class="wallet-card">
+              <span>Available balance</span>
+              <strong id="walletBalance">KES 48,250</strong>
+              <p>Wallet funds are ledger-backed and separated from escrow holds.</p>
+            </section>
+            <section class="wallet-card escrow-card">
+              <span>Escrow held</span>
+              <strong id="escrowBalance">KES 15,400</strong>
+              <p>Funds release after delivery confirmation or admin dispute resolution.</p>
+            </section>
+            <section class="panel transaction-panel">
+              <div class="panel-heading">
+                <h2>Transactions</h2>
+                <button class="text-button" id="releaseEscrow" type="button">Release escrow</button>
+              </div>
+              <div id="transactionList" class="transaction-list"></div>
+            </section>
+          </section>
+        </section>
+
+        <section class="view" data-view-panel="business">
+          <div class="section-header">
+            <div>
+              <p class="eyebrow">Business accounts</p>
+              <h1>Seller operations, inventory, bookings, verification, and analytics</h1>
+            </div>
+            <button class="primary-button" id="verifyBusiness" type="button">Submit verification</button>
+          </div>
+          <section class="business-grid">
+            <section class="panel">
+              <h2>Business profile</h2>
+              <div class="business-profile">
+                <img src="https://images.unsplash.com/photo-1556761175-b413da4baf72?auto=format&fit=crop&w=500&q=80" alt="Urban Makers shop">
+                <div>
+                  <strong>Urban Makers Ltd</strong>
+                  <span>Verified seller pending annual review</span>
+                </div>
+              </div>
+              <div class="status-stack">
+                <span><b>Listings</b> 128 active</span>
+                <span><b>Bookings</b> 31 this week</span>
+                <span><b>Rating</b> 4.8 from 2,143 reviews</span>
+              </div>
+            </section>
+            <section class="panel">
+              <h2>Business analytics</h2>
+              <div id="businessStats" class="bar-list"></div>
+            </section>
+            <section class="panel wide-panel">
+              <div class="panel-heading">
+                <h2>Order pipeline</h2>
+                <button class="text-button" type="button">Export</button>
+              </div>
+              <div id="orderPipeline" class="pipeline-list"></div>
+            </section>
+          </section>
+        </section>
+
+        <section class="view" data-view-panel="admin">
+          <div class="section-header">
+            <div>
+              <p class="eyebrow">Admin dashboard</p>
+              <h1>Multi-tenant operations, moderation, payments, and risk controls</h1>
+            </div>
+            <button class="primary-button" id="runAudit" type="button">Run audit</button>
+          </div>
+          <section class="admin-grid">
+            <section class="panel">
+              <h2>Tenant health</h2>
+              <div id="tenantHealth" class="health-list"></div>
+            </section>
+            <section class="panel">
+              <h2>Risk queue</h2>
+              <div id="riskQueue" class="risk-list"></div>
+            </section>
+            <section class="panel wide-panel">
+              <h2>Service map</h2>
+              <div class="service-map">
+                <span>Flutter App</span>
+                <span>API Gateway</span>
+                <span>NestJS Modules</span>
+                <span>PostgreSQL</span>
+                <span>Redis</span>
+                <span>Socket.IO</span>
+                <span>AWS S3</span>
+                <span>M-PESA</span>
+              </div>
+            </section>
+          </section>
+        </section>
+      </main>
+    </div>
+
+    <dialog class="modal" id="checkoutModal">
+      <form id="checkoutForm" method="dialog">
+        <header>
+          <h2>M-PESA checkout</h2>
+          <button class="icon-button" id="closeCheckout" type="button" aria-label="Close">X</button>
+        </header>
+        <label>
+          Phone number
+          <input id="mpesaPhone" value="+254 700 000 000">
+        </label>
+        <label>
+          Amount
+          <input id="mpesaAmount" type="number" value="5400">
+        </label>
+        <label>
+          Payment purpose
+          <select id="paymentPurpose">
+            <option>Marketplace order</option>
+            <option>Hotel booking</option>
+            <option>Escrow deposit</option>
+            <option>Wallet top up</option>
+          </select>
+        </label>
+        <button class="primary-button" type="submit">Send STK push</button>
+      </form>
+    </dialog>
+
+    <dialog class="modal" id="listingModal">
+      <form id="listingForm" method="dialog">
+        <header>
+          <h2>Create listing</h2>
+          <button class="icon-button" id="closeListing" type="button" aria-label="Close">X</button>
+        </header>
+        <label>
+          Title
+          <input id="listingTitle" placeholder="Premium apartment in Kilimani">
+        </label>
+        <label>
+          Category
+          <select id="listingCategory">
+            <option>Marketplace</option>
+            <option>Hotel</option>
+            <option>House rental</option>
+            <option>Event space</option>
+            <option>Car rental</option>
+            <option>Service</option>
+          </select>
+        </label>
+        <label>
+          Price
+          <input id="listingPrice" type="number" placeholder="8500">
+        </label>
+        <button class="primary-button" type="submit">Publish listing</button>
+      </form>
+    </dialog>
+
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+    <script src="app.js"></script>
+  </body>
+</html>
